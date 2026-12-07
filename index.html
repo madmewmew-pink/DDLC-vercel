@@ -1,11 +1,11 @@
-<!doctypehtml>
-<html lang=en-us>
+<!doctype html>
+<html lang="en-us">
 <head>
-<meta charset=utf-8>
-<meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+<meta charset="utf-8">
+<meta content="text/html; charset=utf-8" http-equiv="Content-Type">
 <title>Doki Doki Literature Club! (Ren'Py Mod)</title>
-<meta content="width=device-width,initial-scale=1" name=viewport>
-<meta content=#000 name=theme-color>
+<meta content="width=device-width,initial-scale=1" name="viewport">
+<meta content="#000" name="theme-color">
 <style>
 html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hidden;touch-action:manipulation}
 #canvas{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;border:0 none;z-index:1}
@@ -40,45 +40,45 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 </style>
 </head>
 <body>
-<canvas id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
-<img id=presplash src=web-presplash.jpg>
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<img id="presplash" src="web-presplash.jpg">
 
-<div id=ContextContainer>
-  <a id=ContextButton>≡</a><br>
-  <div id=ContextMenu style=display:none>
-    <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
-    <button type=button onclick="document.getElementById('ContextMenu').style.display='none';renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
+<div id="ContextContainer">
+  <a id="ContextButton">≡</a><br>
+  <div id="ContextMenu" style="display:none">
+    <input id="ID_SavegamesImport" accept="application/zip" onchange="onSavegamesImport(this)" style="display:none" type="file">
+    <button type="button" onclick="document.getElementById('ContextMenu').style.display='none';renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
     <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
-    <a href=javascript:onSavegamesExport();>Export Saves</a>
+    <a href="javascript:onSavegamesExport();">Export Saves</a>
     <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
-    <button type=button onclick="location.href=location.pathname+'?v='+Date.now();">Force Reload</button>
+    <button type="button" onclick="location.href=location.pathname+'?v='+Date.now();">Force Reload</button>
   </div>
 </div>
 
-<div id=chrModal>
+<div id="chrModal">
   <h3>
     <span>/characters</span>
     <span style="font-size:12px;color:#aaa;font-weight:normal">Virtual FS</span>
   </h3>
-  <ul id=chrList></ul>
-  <div id=chrFooter>
-    <button type=button onclick="document.getElementById('chrUpload').click();">+ Restore .chr</button>
-    <input id=chrUpload type=file accept=".chr" style="display:none" onchange="handleChrUpload(this)">
-    <button type=button onclick="document.getElementById('chrModal').style.display='none';">Close</button>
+  <ul id="chrList"></ul>
+  <div id="chrFooter">
+    <button type="button" onclick="document.getElementById('chrUpload').click();">+ Restore .chr</button>
+    <input id="chrUpload" type="file" accept=".chr" style="display:none" onchange="handleChrUpload(this)">
+    <button type="button" onclick="document.getElementById('chrModal').style.display='none';">Close</button>
   </div>
 </div>
 
-<div id=statusDiv class=hidden>
-  <div id=statusTextDiv></div>
-  <progress id=statusProgress max=100 value=0></progress>
+<div id="statusDiv" class="hidden">
+  <div id="statusTextDiv"></div>
+  <progress id="statusProgress" max="100" value="0"></progress>
 </div>
-<div id=inputDiv class=hidden>
-  <form id=inputForm>
-    <div id=inputPrompt></div>
-    <input id=inputText>
+<div id="inputDiv" class="hidden">
+  <form id="inputForm">
+    <div id="inputPrompt"></div>
+    <input id="inputText">
   </form>
 </div>
-<div id=bootStatus>Checking files...</div>
+<div id="bootStatus">Checking files...</div>
 
 <script>
 window.onerror = function(msg, url, line) {
@@ -92,13 +92,14 @@ var INITIALIZED_FLAG = '/home/web_user/.renpy/ddlc_chars/.initialized';
 
 function isChrPath(p) {
   if (typeof p !== 'string') return false;
-  return p === '/characters' || p === '/game/characters' ||
-         p.indexOf('/characters/') === 0 || p.indexOf('/game/characters/') === 0;
+  return p === '/characters' || p === '/game/characters' || p === 'characters' ||
+         p.indexOf('/characters/') === 0 || p.indexOf('/game/characters/') === 0 ||
+         p.indexOf('characters/') === 0;
 }
 
 function mapChrPath(p) {
-  if (p === '/characters' || p === '/game/characters') return VIRTUAL_CHR_DIR;
-  return p.replace(/^\/(game\/)?characters\//, VIRTUAL_CHR_DIR + '/');
+  if (p === '/characters' || p === '/game/characters' || p === 'characters') return VIRTUAL_CHR_DIR;
+  return p.replace(/^\/?(game\/)?characters\//, VIRTUAL_CHR_DIR + '/');
 }
 
 window.Module = window.Module || {};
@@ -160,7 +161,8 @@ window.Module.preRun.push(function() {
   FS.writeFile = function(p, data, opts) {
     if (isChrPath(p)) {
       ensureSeeded();
-      var res = orig.writeFile(mapChrPath(p), data, opts);
+      p = mapChrPath(p);
+      var res = orig.writeFile(p, data, opts);
       FS.syncfs(false, function() {});
       return res;
     }
@@ -169,12 +171,22 @@ window.Module.preRun.push(function() {
   FS.unlink = function(p) {
     if (isChrPath(p)) {
       ensureSeeded();
-      var res = orig.unlink(mapChrPath(p));
+      p = mapChrPath(p);
+      var res = orig.unlink(p);
       FS.syncfs(false, function() {});
       return res;
     }
     return orig.unlink(p);
   };
+
+  var seedCheck = setInterval(function() {
+    if (orig.analyzePath('/characters').exists || orig.analyzePath('/game/characters').exists) {
+      ensureSeeded();
+      clearInterval(seedCheck);
+      var statusEl = document.getElementById('bootStatus');
+      if (statusEl) statusEl.style.display = 'none';
+    }
+  }, 500);
 });
 
 function renderChrList() {
@@ -182,40 +194,30 @@ function renderChrList() {
   listEl.innerHTML = '';
   var fs = window._ddlcFS;
   if (!fs) {
-    listEl.innerHTML = '<li>Filesystem not ready yet.</li>';
+    listEl.innerHTML = '<li>Filesystem not ready yet...</li>';
     return;
   }
+
   var files = [];
   try {
-    files = fs.readdir('/characters').filter(function(f) { return f !== '.' && f !== '..'; });
+    files = fs.readdir('/characters').filter(function(f) {
+      return f !== '.' && f !== '..' && f !== '.initialized';
+    });
   } catch (e) {
-    listEl.innerHTML = '<li>Waiting for game.zip to mount...</li>';
+    listEl.innerHTML = '<li>Directory not mounted yet.</li>';
     return;
   }
+
   if (files.length === 0) {
-    listEl.innerHTML = '<li style="color:#888;justify-content:center">(Folder is empty)</li>';
+    listEl.innerHTML = '<li style="color:#888;justify-content:center">Folder is empty</li>';
     return;
   }
+
   files.forEach(function(file) {
     var li = document.createElement('li');
-    var span = document.createElement('span');
-    span.textContent = file;
+    var nameSpan = document.createElement('span');
+    nameSpan.textContent = file;
+
     var actions = document.createElement('div');
     actions.className = 'chr-actions';
 
-    var expBtn = document.createElement('button');
-    expBtn.type = 'button';
-    expBtn.textContent = 'Export';
-    expBtn.onclick = function() {
-      var data = fs.readFile('/characters/' + file);
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], {type: 'application/octet-stream'}));
-      a.download = file;
-      a.click();
-    };
-
-    var delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'del-btn';
-    delBtn.textContent = 'Delete';
-    delBtn.onclick = function() {
