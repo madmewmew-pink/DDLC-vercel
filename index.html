@@ -1,50 +1,160 @@
+<!doctypehtml>
+<html lang=en-us>
+<head>
+<meta charset=utf-8>
+<meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+<title>Doki Doki Literature Club! (Ren'Py Mod)</title>
+<meta content="width=device-width,initial-scale=1" name=viewport>
+<link href=manifest.json rel=manifest>
+<link href=icons/icon-72x72.png rel=icon sizes=72x72 type=image/png>
+<link href=icons/icon-96x96.png rel=icon sizes=96x96 type=image/png>
+<link href=icons/icon-128x128.png rel=icon sizes=128x128 type=image/png>
+<link href=icons/icon-144x144.png rel=icon sizes=144x144 type=image/png>
+<link href=icons/icon-152x152.png rel=icon sizes=152x152 type=image/png>
+<link href=icons/icon-192x192.png rel=icon sizes=192x192 type=image/png>
+<link href=icons/icon-384x384.png rel=icon sizes=384x384 type=image/png>
+<link href=icons/icon-512x512.png rel=icon sizes=512x512 type=image/png>
+<link href=icons/icon-72x72.png rel=apple-touch-icon sizes=72x72 type=image/png>
+<link href=icons/icon-96x96.png rel=apple-touch-icon sizes=96x96 type=image/png>
+<link href=icons/icon-128x128.png rel=apple-touch-icon sizes=128x128 type=image/png>
+<link href=icons/icon-144x144.png rel=apple-touch-icon sizes=144x144 type=image/png>
+<link href=icons/icon-152x152.png rel=apple-touch-icon sizes=152x152 type=image/png>
+<link href=icons/icon-192x192.png rel=apple-touch-icon sizes=192x192 type=image/png>
+<link href=icons/icon-384x384.png rel=apple-touch-icon sizes=384x384 type=image/png>
+<link href=icons/icon-512x512.png rel=apple-touch-icon sizes=512x512 type=image/png>
+<meta content=#000 name=theme-color>
+<style>
+html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hidden}
+#canvas{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;border:0 none}
+.visible{visibility:visible;opacity:1;transition:opacity .1s linear}
+.hidden{visibility:hidden;opacity:0;transition:visibility 0s .25s,opacity .25s linear}
+#inputDiv,#statusDiv{background:rgba(0,0,0,.75);width:50%;margin:auto;min-width:340px;padding:10px;position:absolute;top:0;left:0;right:0;border-radius:0 0 5px 5px;z-index:5}
+#statusTextDiv{overflow:auto;max-height:40vh;color:#ccc;font-size:14px}
+#statusProgress{display:none;width:100%}
+#inputDiv{width:65%;padding-left:10px;padding-right:20px}
+#inputPrompt{color:#eee;font-size:150%;margin-bottom:1em;margin-top:1em}
+#inputText{width:100%;font-size:175%;padding:5px;background:inherit;color:#eee}
+#inputText:focus{color:#fff}
+#ContextContainer{position:absolute;left:0;top:0;color:#fff;z-index:10}
+#ContextContainer.shown{background:rgba(0,0,0,.5);border-radius:0 0 5px 0}
+#ContextButton{text-decoration:none;color:#d3d3d3;font-size:xx-large;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 14px;display:inline-block;opacity:.85}
+#ContextMenu a{text-decoration:none;color:#d3d3d3;background:#444;height:48px;width:250px;border-radius:5px;border:1px solid #d3d3d3;display:flex;align-items:center;justify-content:center;margin:5px;cursor:pointer}
+#ContextMenu a:hover{background:#666;color:#fff}
+#presplash{position:absolute;top:0;left:0;display:block;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none}
+
+/* Virtual Characters Folder Modal */
+#chrModal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#222;color:#eee;border:2px solid #ffb6c1;border-radius:8px;padding:20px;width:360px;max-width:90vw;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.85)}
+#chrModal h3{margin-top:0;color:#ffb6c1;display:flex;justify-content:space-between;align-items:center}
+#chrList{list-style:none;padding:0;margin:15px 0}
+#chrList li{display:flex;justify-content:space-between;align-items:center;background:#333;padding:8px 12px;margin-bottom:8px;border-radius:4px;font-family:monospace;font-size:14px}
+.chr-actions button{background:#444;color:#fff;border:1px solid #888;border-radius:3px;padding:6px 10px;margin-left:5px;cursor:pointer;font-size:13px}
+.chr-actions button.del-btn{border-color:#ff6b6b;color:#ff8787}
+#chrFooter{display:flex;justify-content:space-between;margin-top:15px}
+#chrFooter button{background:#444;color:#fff;border:1px solid #aaa;padding:8px 12px;border-radius:4px;cursor:pointer}
+#errBanner{display:none;position:fixed;bottom:0;left:0;right:0;background:#700;color:#fff;font-family:monospace;font-size:12px;padding:8px;z-index:99;max-height:25vh;overflow:auto}
+</style>
+</head>
+<body>
+<canvas id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
+<img id=presplash src=web-presplash.jpg>
+
+<div id=ContextContainer>
+  <a id=ContextButton>≡</a><br>
+  <div id=ContextMenu style=display:none>
+    <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
+    <a href="javascript:openChrManager();">Characters Folder</a>
+    <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
+    <a href=javascript:onSavegamesExport();>Export Saves</a>
+    <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
+    <a href=https://renpy.org target=_blank>Powered by Ren'Py</a>
+  </div>
+</div>
+
+<div id=chrModal>
+  <h3>
+    <span>/characters</span>
+    <span style="font-size:12px;color:#aaa;font-weight:normal">Virtual FS</span>
+  </h3>
+  <ul id=chrList></ul>
+  <pre id=chrDebug style="background:#111;color:#8f8;padding:8px;font-size:11px;max-height:90px;overflow:auto;border-radius:4px;margin-top:10px;white-space:pre-wrap;"></pre>
+  <div id=chrFooter>
+    <button onclick="document.getElementById('chrUpload').click()">+ Restore .chr</button>
+    <input id=chrUpload type=file accept=".chr" style="display:none" onchange="uploadChrFile(this)">
+    <button onclick="closeChrManager()">Close</button>
+  </div>
+</div>
+
+<div id=statusDiv class=hidden>
+  <div id=statusTextDiv></div>
+  <progress id=statusProgress max=100 value=0></progress>
+</div>
+<div id=inputDiv class=hidden>
+  <form id=inputForm>
+    <div id=inputPrompt></div>
+    <input id=inputText>
+  </form>
+</div>
+<div id=errBanner></div>
+
 <script>
-navigator.serviceWorker && (navigator.serviceWorker.controller || navigator.serviceWorker.register("./service-worker.js", {updateViaCache: "all"}));
+function logDebug(msg) {
+  const box = document.getElementById('chrDebug');
+  if (box) box.textContent += msg + '\n';
+}
+
+window.addEventListener('error', function(e) {
+  const banner = document.getElementById('errBanner');
+  if (banner) {
+    banner.style.display = 'block';
+    banner.textContent += 'ERR: ' + e.message + '\n';
+  }
+  logDebug('ERR: ' + e.message);
+});
 
 const VIRTUAL_CHR_DIR = '/ddlc_chars';
 const INITIALIZED_FLAG = '/ddlc_chars/.initialized';
 
-// Helper to check if a path targets the characters folder
 function isChrPath(p) {
   if (typeof p !== 'string') return false;
   return p === '/characters' || p === '/game/characters' ||
          p.startsWith('/characters/') || p.startsWith('/game/characters/');
 }
 
-// Redirect /characters/... or /game/characters/... to /ddlc_chars/...
 function mapChrPath(p) {
   if (p === '/characters' || p === '/game/characters') return VIRTUAL_CHR_DIR;
   return p.replace(/^\/(game\/)?characters\//, VIRTUAL_CHR_DIR + '/');
 }
 
-// Hook window.FS as soon as renpy-pre.js defines it
 let _fsRef;
 Object.defineProperty(window, 'FS', {
   configurable: true,
-  get() { return _fsRef; },
-  set(fs) {
-    _fsRef = fs;
-    if (fs && !fs._ddlcPatched) {
-      patchEmscriptenFS(fs);
+  get: function() { return _fsRef; },
+  set: function(fsObj) {
+    _fsRef = fsObj;
+    if (fsObj && !fsObj._ddlcPatched) {
+      try {
+        patchEmscriptenFS(fsObj);
+      } catch (err) {
+        logDebug('Patch failed: ' + err.message);
+      }
     }
   }
 });
 
 function patchEmscriptenFS(FS) {
-  fs._ddlcPatched = true;
+  FS._ddlcPatched = true;
+  logDebug('FS hooked successfully');
 
-  // Create our writable IndexedDB-backed folder
   try { FS.mkdir(VIRTUAL_CHR_DIR); } catch (e) {}
   try {
     FS.mount(FS.filesystems.IDBFS, {}, VIRTUAL_CHR_DIR);
-    FS.syncfs(true, (err) => {
-      if (err) console.error('IDBFS load error:', err);
+    FS.syncfs(true, function(err) {
+      if (err) logDebug('IDBFS load err: ' + err);
     });
   } catch (e) {
-    console.warn('IDBFS mount fallback to MEMFS:', e);
+    logDebug('Using memory FS fallback');
   }
 
-  // Save originals before wrapping
   const orig = {
     stat: FS.stat.bind(FS),
     lstat: FS.lstat.bind(FS),
@@ -56,144 +166,63 @@ function patchEmscriptenFS(FS) {
     analyzePath: FS.analyzePath.bind(FS)
   };
 
-  // Copy initial .chr files from read-only game.zip into writable /ddlc_chars once
   function ensureSeeded() {
     if (orig.analyzePath(INITIALIZED_FLAG).exists) return;
     const sources = ['/characters', '/game/characters'];
-    for (const src of sources) {
+    for (let i = 0; i < sources.length; i++) {
+      const src = sources[i];
       if (orig.analyzePath(src).exists) {
         try {
-          const files = orig.readdir(src).filter(f => f !== '.' && f !== '..');
-          files.forEach(f => {
-            const data = orig.readFile(`${src}/${f}`);
-            orig.writeFile(`${VIRTUAL_CHR_DIR}/${f}`, data);
+          const files = orig.readdir(src).filter(function(f) { return f !== '.' && f !== '..'; });
+          files.forEach(function(f) {
+            const data = orig.readFile(src + '/' + f);
+            orig.writeFile(VIRTUAL_CHR_DIR + '/' + f, data);
           });
           orig.writeFile(INITIALIZED_FLAG, '1');
-          FS.syncfs(false, () => {});
+          FS.syncfs(false, function() {});
+          logDebug('Seeded ' + files.length + ' files from ' + src);
           break;
-        } catch (e) {}
+        } catch (e) {
+          logDebug('Seed err: ' + e.message);
+        }
       }
     }
   }
 
-  // Redirect FS calls from Ren'Py's Python engine to /ddlc_chars
-  FS.stat = (p) => { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.stat(p); };
-  FS.lstat = (p) => { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.lstat(p); };
-  FS.analyzePath = (p, dontResolveLastLink) => {
+  FS.stat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.stat(p); };
+  FS.lstat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.lstat(p); };
+  FS.analyzePath = function(p, d) {
     if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
-    return orig.analyzePath(p, dontResolveLastLink);
+    return orig.analyzePath(p, d);
   };
-  FS.readdir = (p) => {
+  FS.readdir = function(p) {
     if (isChrPath(p)) {
       ensureSeeded();
-      return orig.readdir(VIRTUAL_CHR_DIR).filter(f => f !== '.initialized');
+      return orig.readdir(VIRTUAL_CHR_DIR).filter(function(f) { return f !== '.initialized'; });
     }
     return orig.readdir(p);
   };
-  FS.open = (p, flags, mode) => {
+  FS.open = function(p, flags, mode) {
     if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
     return orig.open(p, flags, mode);
   };
-  FS.readFile = (p, opts) => {
+  FS.readFile = function(p, opts) {
     if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
     return orig.readFile(p, opts);
   };
-  FS.writeFile = (p, data, opts) => {
+  FS.writeFile = function(p, data, opts) {
     if (isChrPath(p)) {
       ensureSeeded();
       const res = orig.writeFile(mapChrPath(p), data, opts);
-      FS.syncfs(false, () => {});
+      FS.syncfs(false, function() {});
       return res;
     }
     return orig.writeFile(p, data, opts);
   };
-  FS.unlink = (p) => {
+  FS.unlink = function(p) {
     if (isChrPath(p)) {
       ensureSeeded();
       const res = orig.unlink(mapChrPath(p));
-      FS.syncfs(false, () => {});
+      FS.syncfs(false, function() {});
       return res;
     }
-    return orig.unlink(p);
-  };
-}
-
-// --- UI Modal Functions ---
-function openChrManager() {
-  renderChrList();
-  document.getElementById('chrModal').style.display = 'block';
-}
-
-function closeChrManager() {
-  document.getElementById('chrModal').style.display = 'none';
-}
-
-function renderChrList() {
-  const listEl = document.getElementById('chrList');
-  listEl.innerHTML = '';
-
-  if (typeof FS === 'undefined') {
-    listEl.innerHTML = '<li>Game filesystem is still loading...</li>';
-    return;
-  }
-
-  // Trigger seeding via patched readdir
-  let files = [];
-  try {
-    files = FS.readdir('/characters').filter(f => f !== '.' && f !== '..');
-  } catch (e) {
-    listEl.innerHTML = '<li>Waiting for game.zip to mount...</li>';
-    return;
-  }
-
-  if (files.length === 0) {
-    listEl.innerHTML = '<li style="color:#888;justify-content:center">(Folder is empty)</li>';
-    return;
-  }
-
-  files.forEach(file => {
-    const li = document.createElement('li');
-    li.innerHTML = `
-      <span>${file}</span>
-      <div class="chr-actions">
-        <button onclick="downloadChr('/characters/${file}', '${file}')">Export</button>
-        <button class="del-btn" onclick="deleteChr('/characters/${file}', '${file}')">Delete</button>
-      </div>
-    `;
-    listEl.appendChild(li);
-  });
-}
-
-function deleteChr(fullPath, fileName) {
-  try {
-    FS.unlink(fullPath);
-    renderChrList();
-  } catch (e) {
-    alert('Failed to delete ' + fileName + ': ' + e.message);
-  }
-}
-
-function downloadChr(fullPath, fileName) {
-  const data = FS.readFile(fullPath);
-  const blob = new Blob([data], {type: 'application/octet-stream'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
-  a.click();
-}
-
-function uploadChrFile(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    FS.writeFile(`/characters/${file.name}`, new Uint8Array(e.target.result));
-    renderChrList();
-    input.value = '';
-  };
-  reader.readAsArrayBuffer(file);
-}
-</script>
-
-<script src=renpy-pre.js></script>
-<script src=renpy.js async></script>
