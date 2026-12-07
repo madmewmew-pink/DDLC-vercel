@@ -19,11 +19,14 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 #inputText{width:100%;font-size:175%;padding:5px;background:inherit;color:#eee}
 #presplash{position:absolute;top:0;left:0;display:block;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2}
 
-#ddlcMenuWrap{position:fixed;left:0;top:0;z-index:9999;padding:8px}
-#ddlcMenuBtn{background:rgba(0,0,0,.75);border:1px solid #aaa;border-radius:6px;color:#fff;font-size:28px;width:52px;height:52px;cursor:pointer}
-#ddlcMenuPanel{display:none;margin-top:6px;background:rgba(20,20,20,.96);padding:8px;border-radius:8px;border:1px solid #777}
-#ddlcMenuPanel button{color:#eee;background:#3a3a3a;height:46px;width:230px;border-radius:5px;border:1px solid #999;display:block;margin:6px 0;cursor:pointer;font-size:16px}
+/* Original Ren'Py Context Menu IDs (required by renpy-pre.js) */
+#ContextContainer{position:fixed;left:0;top:0;color:#fff;z-index:9999}
+#ContextContainer.shown{background:rgba(0,0,0,.75);border-radius:0 0 8px 0;padding-bottom:6px}
+#ContextButton{text-decoration:none;color:#d3d3d3;font-size:xx-large;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 14px;display:inline-block;opacity:.85}
+#ContextMenu a,#ContextMenu button{text-decoration:none;color:#d3d3d3;background:#444;height:48px;width:250px;border-radius:5px;border:1px solid #d3d3d3;display:flex;align-items:center;justify-content:center;margin:5px;cursor:pointer;font-size:16px;font-family:sans-serif}
+#ContextMenu a:hover,#ContextMenu button:hover{background:#666;color:#fff}
 
+/* Virtual Characters Folder Modal */
 #chrModal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#222;color:#eee;border:2px solid #ffb6c1;border-radius:8px;padding:20px;width:360px;max-width:90vw;z-index:10000;box-shadow:0 8px 30px rgba(0,0,0,.9)}
 #chrModal h3{margin-top:0;color:#ffb6c1;display:flex;justify-content:space-between;align-items:center}
 #chrList{list-style:none;padding:0;margin:15px 0}
@@ -40,13 +43,14 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <canvas id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
 <img id=presplash src=web-presplash.jpg>
 
-<div id=ddlcMenuWrap>
-  <button id=ddlcMenuBtn type=button onclick="var p=document.getElementById('ddlcMenuPanel');p.style.display=(p.style.display==='block'?'none':'block');">≡</button>
-  <div id=ddlcMenuPanel>
+<div id=ContextContainer>
+  <a id=ContextButton>≡</a><br>
+  <div id=ContextMenu style=display:none>
     <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
-    <button type=button onclick="document.getElementById('ddlcMenuPanel').style.display='none';renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
-    <button type=button onclick="document.getElementById('ID_SavegamesImport').click();">Import Saves</button>
-    <button type=button onclick="if(typeof onSavegamesExport==='function')onSavegamesExport();else alert('Still loading.');">Export Saves</button>
+    <button type=button onclick="document.getElementById('ContextMenu').style.display='none';renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
+    <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
+    <a href=javascript:onSavegamesExport();>Export Saves</a>
+    <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
     <button type=button onclick="location.href=location.pathname+'?v='+Date.now();">Force Reload</button>
   </div>
 </div>
@@ -74,41 +78,15 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
     <input id=inputText>
   </form>
 </div>
-<div id=bootStatus>Step 1: HTML loaded</div>
+<div id=bootStatus>Booting...</div>
 
 <script>
-document.getElementById('bootStatus').textContent = 'Step 2: JS running! Checking files...';
-
 window.onerror = function(msg, url, line) {
   var el = document.getElementById('bootStatus');
   el.style.color = '#ff6b6b';
   el.textContent = 'ERR (' + (url || '').split('/').pop() + ':' + line + '): ' + msg;
 };
 
-Promise.all([
-  fetch('renpy-pre.js', {method: 'HEAD'}).then(function(r) { return 'pre:' + r.status; }),
-  fetch('renpy.js', {method: 'HEAD'}).then(function(r) { return 'js:' + r.status; }),
-  fetch('renpy.wasm', {method: 'HEAD'}).then(function(r) { return 'wasm:' + r.status; }),
-  fetch('game.zip', {method: 'HEAD'}).then(function(r) { return 'zip:' + r.status + '(' + Math.round((r.headers.get('content-length') || 0) / 1048576) + 'MB)'; })
-]).then(function(res) {
-  var el = document.getElementById('bootStatus');
-  el.textContent = 'Step 3: ' + res.join(' | ') + ' -> Loading RenPy...';
-  var s1 = document.createElement('script');
-  s1.src = 'renpy-pre.js';
-  s1.onload = function() {
-    var s2 = document.createElement('script');
-    s2.src = 'renpy.js';
-    document.body.appendChild(s2);
-  };
-  document.body.appendChild(s1);
-}).catch(function(err) {
-  var el = document.getElementById('bootStatus');
-  el.style.color = '#ff6b6b';
-  el.textContent = 'Fetch ERR: ' + err.message;
-});
-</script>
-
-<script>
 var VIRTUAL_CHR_DIR = '/home/web_user/.renpy/ddlc_chars';
 var INITIALIZED_FLAG = '/home/web_user/.renpy/ddlc_chars/.initialized';
 
@@ -129,7 +107,7 @@ window.Module.preRun.push(function() {
   if (typeof FS === 'undefined' || FS._ddlcPatched) return;
   FS._ddlcPatched = true;
   window._ddlcFS = FS;
-  document.getElementById('bootStatus').textContent = 'Step 4: RenPy FS mounted!';
+  document.getElementById('bootStatus').textContent = 'RenPy FS mounted! Starting engine...';
 
   var orig = {
     stat: FS.stat.bind(FS),
@@ -214,3 +192,30 @@ function renderChrList() {
     listEl.innerHTML = '<li>Waiting for game.zip to mount...</li>';
     return;
   }
+  if (files.length === 0) {
+    listEl.innerHTML = '<li style="color:#888;justify-content:center">(Folder is empty)</li>';
+    return;
+  }
+  files.forEach(function(file) {
+    var li = document.createElement('li');
+    var span = document.createElement('span');
+    span.textContent = file;
+    var actions = document.createElement('div');
+    actions.className = 'chr-actions';
+
+    var expBtn = document.createElement('button');
+    expBtn.type = 'button';
+    expBtn.textContent = 'Export';
+    expBtn.onclick = function() {
+      var data = fs.readFile('/characters/' + file);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], {type: 'application/octet-stream'}));
+      a.download = file;
+      a.click();
+    };
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'del-btn';
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = function() {
