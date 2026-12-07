@@ -4,10 +4,19 @@
 <meta charset="utf-8">
 <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
 <title>ddlc</title>
-<meta content="width=device-width,initial-scale=1" name="viewport">
-<meta content="#000" name="theme-color">
+<meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name="viewport">
+<meta content="#000000" name="theme-color">
+
+<!-- iOS Home Screen & PWA Icon Setup -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ddlc">
+<link rel="apple-touch-icon" href="web-icon.webp">
+<link rel="icon" type="image/webp" href="web-icon.webp">
+
 <style>
-html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hidden;touch-action:manipulation}
+html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #canvas{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;border:0 none;z-index:1}
 .visible{visibility:visible;opacity:1;transition:opacity .1s linear}
 .hidden{visibility:hidden;opacity:0;transition:visibility 0s .25s,opacity .25s linear}
@@ -20,9 +29,9 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 #presplash{position:absolute;top:0;left:0;display:block;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2}
 
 /* Original Ren'Py Context Menu IDs (required by renpy-pre.js) */
-#ContextContainer{position:fixed;left:0;top:0;color:#fff;z-index:9999}
-#ContextContainer.shown{background:rgba(0,0,0,.75);border-radius:0 0 8px 0;padding-bottom:6px}
-#ContextButton{text-decoration:none;color:#d3d3d3;font-size:xx-large;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 14px;display:inline-block;opacity:.85}
+#ContextContainer{position:fixed;left:env(safe-area-inset-left, 0);top:env(safe-area-inset-top, 0);color:#fff;z-index:9999}
+#ContextContainer.shown{background:rgba(0,0,0,.85);border-radius:0 0 8px 0;padding-bottom:6px}
+#ContextButton{text-decoration:none;color:#d3d3d3;font-size:xx-large;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 16px;display:inline-block;opacity:.9}
 #ContextMenu a,#ContextMenu button{text-decoration:none;color:#d3d3d3;background:#444;height:48px;width:250px;border-radius:5px;border:1px solid #d3d3d3;display:flex;align-items:center;justify-content:center;margin:5px;cursor:pointer;font-size:16px;font-family:sans-serif}
 #ContextMenu a:hover,#ContextMenu button:hover{background:#666;color:#fff}
 
@@ -44,13 +53,13 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <img id="presplash" src="web-presplash.jpg">
 
 <div id="ContextContainer">
-  <a id="ContextButton">≡</a><br>
+  <a id="ContextButton" role="button" aria-label="Menu">≡</a><br>
   <div id="ContextMenu" style="display:none">
     <input id="ID_SavegamesImport" accept="application/zip" onchange="onSavegamesImport(this)" style="display:none" type="file">
-    <button type="button" onclick="document.getElementById('ContextMenu').style.display='none';renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
-    <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
-    <a href="javascript:onSavegamesExport();">Export Saves</a>
-    <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
+    <button type="button" onclick="toggleContextMenu(false);renderChrList();document.getElementById('chrModal').style.display='block';">Characters Folder</button>
+    <a href="javascript:toggleContextMenu(false);document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
+    <a href="javascript:toggleContextMenu(false);if(typeof onSavegamesExport==='function')onSavegamesExport();">Export Saves</a>
+    <a href="javascript:toggleContextMenu(false);if(typeof FSDownload==='function')FSDownload('/log.txt', 'text/plain');">Download Log</a>
     <button type="button" onclick="location.href=location.pathname+'?v='+Date.now();">Force Reload</button>
   </div>
 </div>
@@ -81,6 +90,30 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <div id="bootStatus">Booting Ren'Py...</div>
 
 <script>
+function toggleContextMenu(forceState) {
+  var menu = document.getElementById('ContextMenu');
+  var container = document.getElementById('ContextContainer');
+  if (!menu || !container) return;
+  var shouldShow = (typeof forceState === 'boolean') ? forceState : (menu.style.display === 'none' || menu.style.display === '');
+  menu.style.display = shouldShow ? 'block' : 'none';
+  if (shouldShow) {
+    container.classList.add('shown');
+  } else {
+    container.classList.remove('shown');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var btn = document.getElementById('ContextButton');
+  if (btn) {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleContextMenu();
+    });
+  }
+});
+
 window.onerror = function(msg, url, line) {
   var el = document.getElementById('bootStatus');
   if (el) {
@@ -171,62 +204,3 @@ function patchFS(fs) {
     return orig.readdir(p);
   };
   fs.open = function(p, flags, mode) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.open(p, flags, mode); };
-  fs.readFile = function(p, opts) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.readFile(p, opts); };
-  fs.writeFile = function(p, data, opts) {
-    if (isChrPath(p)) {
-      ensureSeeded();
-      p = mapChrPath(p);
-      var res = orig.writeFile(p, data, opts);
-      fs.syncfs(false, function() {});
-      return res;
-    }
-    return orig.writeFile(p, data, opts);
-  };
-  fs.unlink = function(p) {
-    if (isChrPath(p)) {
-      ensureSeeded();
-      p = mapChrPath(p);
-      var res = orig.unlink(p);
-      fs.syncfs(false, function() {});
-      return res;
-    }
-    return orig.unlink(p);
-  };
-
-  var seedCheck = setInterval(function() {
-    if (ensureSeeded()) {
-      clearInterval(seedCheck);
-      setBootMsg('Characters folder ready!', 2000);
-    }
-  }, 400);
-
-  return true;
-}
-
-function getActiveFS() {
-  if (window._ddlcFS) return window._ddlcFS;
-  if (typeof FS !== 'undefined' && FS && FS.readdir) {
-    patchFS(FS);
-    return FS;
-  }
-  if (window.Module && window.Module.FS && window.Module.FS.readdir) {
-    patchFS(window.Module.FS);
-    return window.Module.FS;
-  }
-  return null;
-}
-
-function renderChrList() {
-  var listEl = document.getElementById('chrList');
-  listEl.innerHTML = '';
-  var fs = getActiveFS();
-  if (!fs) {
-    listEl.innerHTML = '<li>FS not exposed globally (check renpy-pre.js)</li>';
-    return;
-  }
-
-  var files = [];
-  try {
-    files = fs.readdir('/characters').filter(function(f) {
-      return f !== '.' && f !== '..' && f !== '.initialized';
-    });
