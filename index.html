@@ -3,7 +3,7 @@
 <head>
 <meta charset=utf-8>
 <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
-<title>Doki Doki Literature Club!</title>
+<title>Doki Doki Literature Club! (Ren'Py Mod)</title>
 <meta content="width=device-width,initial-scale=1" name=viewport>
 <link href=manifest.json rel=manifest>
 <link href=icons/icon-72x72.png rel=icon sizes=72x72 type=image/png>
@@ -37,9 +37,9 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 #inputText:focus{color:#fff}
 #ContextContainer{position:absolute;left:0;top:0;color:#fff;z-index:10}
 #ContextContainer.shown{background:rgba(0,0,0,.5);border-radius:0 0 5px 0}
-#ContextButton{text-decoration:none;color:#d3d3d3;font-size:xx-large;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 14px;display:inline-block;opacity:.85}
-#ContextMenu a{text-decoration:none;color:#d3d3d3;background:#444;height:48px;width:250px;border-radius:5px;border:1px solid #d3d3d3;display:flex;align-items:center;justify-content:center;margin:5px;cursor:pointer}
-#ContextMenu a:hover{background:#666;color:#fff}
+#ContextButton{background:transparent;border:0;color:#d3d3d3;font-size:32px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 14px;display:inline-block;opacity:.85}
+#ContextMenu button{text-decoration:none;color:#d3d3d3;background:#444;height:48px;width:250px;border-radius:5px;border:1px solid #d3d3d3;display:flex;align-items:center;justify-content:center;margin:5px;cursor:pointer;font-size:16px;font-family:sans-serif;-webkit-tap-highlight-color:rgba(255,255,255,.2)}
+#ContextMenu button:active,#ContextMenu button:hover{background:#666;color:#fff}
 #presplash{position:absolute;top:0;left:0;display:block;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none}
 
 /* Virtual Characters Folder Modal */
@@ -59,14 +59,14 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <img id=presplash src=web-presplash.jpg>
 
 <div id=ContextContainer>
-  <a id=ContextButton onclick="var m=document.getElementById('ContextMenu');m.style.display=(m.style.display==='none'?'block':'none');">≡</a><br>
+  <button id=ContextButton type=button onclick="var m=document.getElementById('ContextMenu');m.style.display=(m.style.display==='none'?'block':'none');">≡</button><br>
   <div id=ContextMenu style=display:none>
     <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
-    <a href="javascript:openChrManager();">Characters Folder</a>
-    <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
-    <a href=javascript:onSavegamesExport();>Export Saves</a>
-    <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
-    <a href=https://renpy.org target=_blank>Powered by Ren'Py</a>
+    <button type=button onclick="openChrManager();">Characters Folder</button>
+    <button type=button onclick="document.getElementById('ID_SavegamesImport').click();">Import Saves</button>
+    <button type=button onclick="if(typeof onSavegamesExport==='function')onSavegamesExport();else alert('Still loading...');">Export Saves</button>
+    <button type=button onclick="if(typeof FSDownload==='function')FSDownload('/log.txt','text/plain');else alert('Log not ready yet');">Download Log</button>
+    <button type=button onclick="resetSiteCache();">Reset Cache & Reload</button>
   </div>
 </div>
 
@@ -79,9 +79,9 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
   <ul id=chrList></ul>
   <pre id=chrDebug style="background:#111;color:#8f8;padding:8px;font-size:11px;max-height:90px;overflow:auto;border-radius:4px;margin-top:10px;white-space:pre-wrap;"></pre>
   <div id=chrFooter>
-    <button onclick="document.getElementById('chrUpload').click()">+ Restore .chr</button>
+    <button type=button onclick="document.getElementById('chrUpload').click()">+ Restore .chr</button>
     <input id=chrUpload type=file accept=".chr" style="display:none" onchange="uploadChrFile(this)">
-    <button onclick="closeChrManager()">Close</button>
+    <button type=button onclick="closeChrManager()">Close</button>
   </div>
 </div>
 
@@ -113,6 +113,20 @@ window.addEventListener('error', function(e) {
   }
   logDebug('ERR: ' + e.message);
 });
+
+function resetSiteCache() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(regs) {
+      regs.forEach(function(r) { r.unregister(); });
+    });
+  }
+  if ('caches' in window) {
+    caches.keys().then(function(keys) {
+      keys.forEach(function(k) { caches.delete(k); });
+    });
+  }
+  setTimeout(function() { location.reload(true); }, 500);
+}
 
 const VIRTUAL_CHR_DIR = '/home/web_user/.renpy/ddlc_chars';
 const INITIALIZED_FLAG = '/home/web_user/.renpy/ddlc_chars/.initialized';
@@ -179,26 +193,3 @@ window.Module.preRun.push(function() {
 
   FS.stat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.stat(p); };
   FS.lstat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.lstat(p); };
-  FS.analyzePath = function(p, d) {
-    if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
-    return orig.analyzePath(p, d);
-  };
-  FS.readdir = function(p) {
-    if (isChrPath(p)) {
-      ensureSeeded();
-      return orig.readdir(VIRTUAL_CHR_DIR).filter(function(f) { return f !== '.initialized'; });
-    }
-    return orig.readdir(p);
-  };
-  FS.open = function(p, flags, mode) {
-    if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
-    return orig.open(p, flags, mode);
-  };
-  FS.readFile = function(p, opts) {
-    if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); }
-    return orig.readFile(p, opts);
-  };
-  FS.writeFile = function(p, data, opts) {
-    if (isChrPath(p)) {
-      ensureSeeded();
-      const res = orig.writeFile(mapChrPath(p), data, opts);
