@@ -83,8 +83,11 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <script>
 window.onerror = function(msg, url, line) {
   var el = document.getElementById('bootStatus');
-  el.style.color = '#ff6b6b';
-  el.textContent = 'ERR (' + (url || '').split('/').pop() + ':' + line + '): ' + msg;
+  if (el) {
+    el.style.display = 'block';
+    el.style.color = '#ff6b6b';
+    el.textContent = 'ERR (' + (url || '').split('/').pop() + ':' + line + '): ' + msg;
+  }
 };
 
 var VIRTUAL_CHR_DIR = '/home/web_user/.renpy/ddlc_chars';
@@ -102,33 +105,34 @@ function mapChrPath(p) {
   return p.replace(/^\/?(game\/)?characters\//, VIRTUAL_CHR_DIR + '/');
 }
 
-window.Module = window.Module || {};
-window.Module.preRun = window.Module.preRun || [];
-window.Module.preRun.push(function() {
-  if (typeof FS === 'undefined' || FS._ddlcPatched) return;
-  FS._ddlcPatched = true;
-  window._ddlcFS = FS;
-  document.getElementById('bootStatus').textContent = 'RenPy FS mounted! Downloading game.zip...';
+function patchFS(fs) {
+  if (!fs || fs._ddlcPatched) return false;
+  fs._ddlcPatched = true;
+  window._ddlcFS = fs;
+
+  var statusEl = document.getElementById('bootStatus');
+  if (statusEl) statusEl.textContent = 'RenPy FS mounted! Waiting for game files...';
 
   var orig = {
-    stat: FS.stat.bind(FS),
-    lstat: FS.lstat.bind(FS),
-    readdir: FS.readdir.bind(FS),
-    open: FS.open.bind(FS),
-    readFile: FS.readFile.bind(FS),
-    writeFile: FS.writeFile.bind(FS),
-    unlink: FS.unlink.bind(FS),
-    analyzePath: FS.analyzePath.bind(FS)
+    stat: fs.stat.bind(fs),
+    lstat: fs.lstat.bind(fs),
+    readdir: fs.readdir.bind(fs),
+    open: fs.open.bind(fs),
+    readFile: fs.readFile.bind(fs),
+    writeFile: fs.writeFile.bind(fs),
+    unlink: fs.unlink.bind(fs),
+    analyzePath: fs.analyzePath.bind(fs)
   };
 
   function ensureChrDir() {
-    try { orig.stat('/home/web_user/.renpy'); } catch (e) { try { FS.mkdir('/home/web_user/.renpy'); } catch (e2) {} }
-    try { orig.stat(VIRTUAL_CHR_DIR); } catch (e) { try { FS.mkdir(VIRTUAL_CHR_DIR); } catch (e2) {} }
+    try { orig.stat('/home/web_user'); } catch (e) { try { fs.mkdir('/home/web_user'); } catch (e2) {} }
+    try { orig.stat('/home/web_user/.renpy'); } catch (e) { try { fs.mkdir('/home/web_user/.renpy'); } catch (e2) {} }
+    try { orig.stat(VIRTUAL_CHR_DIR); } catch (e) { try { fs.mkdir(VIRTUAL_CHR_DIR); } catch (e2) {} }
   }
 
   function ensureSeeded() {
     ensureChrDir();
-    if (orig.analyzePath(INITIALIZED_FLAG).exists) return;
+    if (orig.analyzePath(INITIALIZED_FLAG).exists) return true;
     var sources = ['/characters', '/game/characters'];
     for (var i = 0; i < sources.length; i++) {
       var src = sources[i];
@@ -139,60 +143,74 @@ window.Module.preRun.push(function() {
             orig.writeFile(VIRTUAL_CHR_DIR + '/' + f, orig.readFile(src + '/' + f));
           });
           orig.writeFile(INITIALIZED_FLAG, '1');
-          FS.syncfs(false, function() {});
-          break;
+          fs.syncfs(false, function() {});
+          return true;
         } catch (e) {}
       }
     }
+    return false;
   }
 
-  FS.stat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.stat(p); };
-  FS.lstat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.lstat(p); };
-  FS.analyzePath = function(p, d) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.analyzePath(p, d); };
-  FS.readdir = function(p) {
+  fs.stat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.stat(p); };
+  fs.lstat = function(p) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.lstat(p); };
+  fs.analyzePath = function(p, d) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.analyzePath(p, d); };
+  fs.readdir = function(p) {
     if (isChrPath(p)) {
       ensureSeeded();
       return orig.readdir(VIRTUAL_CHR_DIR).filter(function(f) { return f !== '.initialized'; });
     }
     return orig.readdir(p);
   };
-  FS.open = function(p, flags, mode) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.open(p, flags, mode); };
-  FS.readFile = function(p, opts) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.readFile(p, opts); };
-  FS.writeFile = function(p, data, opts) {
+  fs.open = function(p, flags, mode) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.open(p, flags, mode); };
+  fs.readFile = function(p, opts) { if (isChrPath(p)) { ensureSeeded(); p = mapChrPath(p); } return orig.readFile(p, opts); };
+  fs.writeFile = function(p, data, opts) {
     if (isChrPath(p)) {
       ensureSeeded();
       p = mapChrPath(p);
       var res = orig.writeFile(p, data, opts);
-      FS.syncfs(false, function() {});
+      fs.syncfs(false, function() {});
       return res;
     }
     return orig.writeFile(p, data, opts);
   };
-  FS.unlink = function(p) {
+  fs.unlink = function(p) {
     if (isChrPath(p)) {
       ensureSeeded();
       p = mapChrPath(p);
       var res = orig.unlink(p);
-      FS.syncfs(false, function() {});
+      fs.syncfs(false, function() {});
       return res;
     }
     return orig.unlink(p);
   };
 
   var seedCheck = setInterval(function() {
-    if (orig.analyzePath('/characters').exists || orig.analyzePath('/game/characters').exists) {
-      ensureSeeded();
+    if (ensureSeeded()) {
       clearInterval(seedCheck);
-      var statusEl = document.getElementById('bootStatus');
       if (statusEl) statusEl.style.display = 'none';
     }
-  }, 500);
-});
+  }, 400);
+
+  return true;
+}
+
+function getActiveFS() {
+  if (window._ddlcFS) return window._ddlcFS;
+  if (typeof FS !== 'undefined' && FS.readdir) {
+    patchFS(FS);
+    return FS;
+  }
+  if (window.Module && window.Module.FS && window.Module.FS.readdir) {
+    patchFS(window.Module.FS);
+    return window.Module.FS;
+  }
+  return null;
+}
 
 function renderChrList() {
   var listEl = document.getElementById('chrList');
   listEl.innerHTML = '';
-  var fs = window._ddlcFS;
+  var fs = getActiveFS();
   if (!fs) {
     listEl.innerHTML = '<li>Filesystem not ready yet...</li>';
     return;
@@ -210,14 +228,3 @@ function renderChrList() {
 
   if (files.length === 0) {
     listEl.innerHTML = '<li style="color:#888;justify-content:center">Folder is empty</li>';
-    return;
-  }
-
-  files.forEach(function(file) {
-    var li = document.createElement('li');
-    var nameSpan = document.createElement('span');
-    nameSpan.textContent = file;
-
-    var actions = document.createElement('div');
-    actions.className = 'chr-actions';
-
