@@ -78,7 +78,7 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
     <input id=inputText>
   </form>
 </div>
-<div id=bootStatus>Booting...</div>
+<div id=bootStatus>Checking files...</div>
 
 <script>
 window.onerror = function(msg, url, line) {
@@ -107,7 +107,7 @@ window.Module.preRun.push(function() {
   if (typeof FS === 'undefined' || FS._ddlcPatched) return;
   FS._ddlcPatched = true;
   window._ddlcFS = FS;
-  document.getElementById('bootStatus').textContent = 'RenPy FS mounted! Starting engine...';
+  document.getElementById('bootStatus').textContent = 'RenPy FS mounted! Downloading game.zip...';
 
   var orig = {
     stat: FS.stat.bind(FS),
