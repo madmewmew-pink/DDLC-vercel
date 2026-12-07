@@ -3,7 +3,7 @@
 <head>
 <meta charset=utf-8>
 <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
-<title>Doki Doki Literature Club! (Ren'Py Mod)</title>
+<title>Doki Doki Literature Club!</title>
 <meta content="width=device-width,initial-scale=1" name=viewport>
 <link href=manifest.json rel=manifest>
 <link href=icons/icon-72x72.png rel=icon sizes=72x72 type=image/png>
@@ -59,7 +59,7 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <img id=presplash src=web-presplash.jpg>
 
 <div id=ContextContainer>
-  <a id=ContextButton>≡</a><br>
+  <a id=ContextButton onclick="var m=document.getElementById('ContextMenu');m.style.display=(m.style.display==='none'?'block':'none');">≡</a><br>
   <div id=ContextMenu style=display:none>
     <input id=ID_SavegamesImport accept=application/zip onchange=onSavegamesImport(this) style=display:none type=file>
     <a href="javascript:openChrManager();">Characters Folder</a>
@@ -70,6 +70,7 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
   </div>
 </div>
 
+<!-- Virtual /characters Folder UI -->
 <div id=chrModal>
   <h3>
     <span>/characters</span>
@@ -97,6 +98,8 @@ html,body{background:#222;font-family:sans-serif;margin:0;padding:0;overflow:hid
 <div id=errBanner></div>
 
 <script>
+navigator.serviceWorker && (navigator.serviceWorker.controller || navigator.serviceWorker.register("./service-worker.js", {updateViaCache: "all"}));
+
 function logDebug(msg) {
   const box = document.getElementById('chrDebug');
   if (box) box.textContent += msg + '\n';
@@ -111,8 +114,8 @@ window.addEventListener('error', function(e) {
   logDebug('ERR: ' + e.message);
 });
 
-const VIRTUAL_CHR_DIR = '/ddlc_chars';
-const INITIALIZED_FLAG = '/ddlc_chars/.initialized';
+const VIRTUAL_CHR_DIR = '/home/web_user/.renpy/ddlc_chars';
+const INITIALIZED_FLAG = '/home/web_user/.renpy/ddlc_chars/.initialized';
 
 function isChrPath(p) {
   if (typeof p !== 'string') return false;
@@ -125,35 +128,14 @@ function mapChrPath(p) {
   return p.replace(/^\/(game\/)?characters\//, VIRTUAL_CHR_DIR + '/');
 }
 
-let _fsRef;
-Object.defineProperty(window, 'FS', {
-  configurable: true,
-  get: function() { return _fsRef; },
-  set: function(fsObj) {
-    _fsRef = fsObj;
-    if (fsObj && !fsObj._ddlcPatched) {
-      try {
-        patchEmscriptenFS(fsObj);
-      } catch (err) {
-        logDebug('Patch failed: ' + err.message);
-      }
-    }
-  }
-});
-
-function patchEmscriptenFS(FS) {
+// Hook Emscripten FS safely inside Ren'Py's official Module.preRun queue
+window.Module = window.Module || {};
+window.Module.preRun = window.Module.preRun || [];
+window.Module.preRun.push(function() {
+  if (typeof FS === 'undefined' || FS._ddlcPatched) return;
   FS._ddlcPatched = true;
-  logDebug('FS hooked successfully');
-
-  try { FS.mkdir(VIRTUAL_CHR_DIR); } catch (e) {}
-  try {
-    FS.mount(FS.filesystems.IDBFS, {}, VIRTUAL_CHR_DIR);
-    FS.syncfs(true, function(err) {
-      if (err) logDebug('IDBFS load err: ' + err);
-    });
-  } catch (e) {
-    logDebug('Using memory FS fallback');
-  }
+  window._ddlcFS = FS;
+  logDebug('FS hooked via Module.preRun');
 
   const orig = {
     stat: FS.stat.bind(FS),
@@ -166,7 +148,13 @@ function patchEmscriptenFS(FS) {
     analyzePath: FS.analyzePath.bind(FS)
   };
 
+  function ensureChrDir() {
+    try { orig.stat('/home/web_user/.renpy'); } catch (e) { try { FS.mkdir('/home/web_user/.renpy'); } catch (e2) {} }
+    try { orig.stat(VIRTUAL_CHR_DIR); } catch (e) { try { FS.mkdir(VIRTUAL_CHR_DIR); } catch (e2) {} }
+  }
+
   function ensureSeeded() {
+    ensureChrDir();
     if (orig.analyzePath(INITIALIZED_FLAG).exists) return;
     const sources = ['/characters', '/game/characters'];
     for (let i = 0; i < sources.length; i++) {
@@ -214,15 +202,3 @@ function patchEmscriptenFS(FS) {
     if (isChrPath(p)) {
       ensureSeeded();
       const res = orig.writeFile(mapChrPath(p), data, opts);
-      FS.syncfs(false, function() {});
-      return res;
-    }
-    return orig.writeFile(p, data, opts);
-  };
-  FS.unlink = function(p) {
-    if (isChrPath(p)) {
-      ensureSeeded();
-      const res = orig.unlink(mapChrPath(p));
-      FS.syncfs(false, function() {});
-      return res;
-    }
