@@ -100,6 +100,22 @@ html,body{background:#444;font-family:sans-serif;margin:0;padding:0;overflow:hid
 </div>
 
 <script>
+var DELETED_CHR_KEY = 'ddlc_deleted_chrs_v1';
+
+function getDeletedList() {
+  try {
+    return JSON.parse(localStorage.getItem(DELETED_CHR_KEY) || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDeletedList(list) {
+  try {
+    localStorage.setItem(DELETED_CHR_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+
 function forceRefreshApp() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then(function(regs) {
@@ -127,11 +143,44 @@ function getChrDirs(fs) {
   return found.length ? found : ['/characters'];
 }
 
+// Re-apply saved deletions after Ren'Py unpacks game.zip on boot
+function enforceDeletedChrs() {
+  var fs = getActiveFS();
+  if (!fs) return false;
+  var deleted = getDeletedList();
+  var dirs = getChrDirs(fs);
+  var foundDir = false;
+
+  dirs.forEach(function(d) {
+    try {
+      if (fs.analyzePath(d).exists) {
+        foundDir = true;
+        deleted.forEach(function(filename) {
+          try { fs.unlink(d + '/' + filename); } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  });
+
+  if (foundDir && typeof fs.syncfs === 'function') {
+    fs.syncfs(false, function() {});
+  }
+  return foundDir;
+}
+
+// Poll during boot so deleted .chr files are wiped before DDLC checks them
+var bootEnforceTimer = setInterval(function() {
+  if (enforceDeletedChrs()) {
+    clearInterval(bootEnforceTimer);
+  }
+}, 150);
+
 function openChrModal() {
   var menu = document.getElementById('ContextMenu');
   var container = document.getElementById('ContextContainer');
   if (menu) menu.style.display = 'none';
   if (container) container.classList.remove('shown');
+  enforceDeletedChrs();
   renderChrList();
   document.getElementById('chrModal').style.display = 'block';
 }
@@ -167,6 +216,11 @@ function renderChrList() {
         dirs.forEach(function(d) {
           try { fs.unlink(d + '/' + file); } catch (e) {}
         });
+        var deleted = getDeletedList();
+        if (deleted.indexOf(file) === -1) {
+          deleted.push(file);
+          saveDeletedList(deleted);
+        }
         if (typeof fs.syncfs === 'function') fs.syncfs(false, function() {});
         renderChrList();
       };
@@ -174,39 +228,3 @@ function renderChrList() {
       actions.appendChild(delBtn);
       li.appendChild(nameSpan);
       li.appendChild(actions);
-      list.appendChild(li);
-    });
-  } catch (e) {
-    list.innerHTML = '<li style="color:#ff8787">Directory not mounted yet. Start a New Game first!</li>';
-  }
-}
-
-function handleChrUpload(input) {
-  var file = input.files && input.files[0];
-  if (!file) return;
-  var fs = getActiveFS();
-  if (!fs) return;
-  var dirs = getChrDirs(fs);
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var data = new Uint8Array(e.target.result);
-    dirs.forEach(function(d) {
-      try {
-        try { fs.stat(d); } catch (_) { fs.mkdir(d); }
-        fs.writeFile(d + '/' + file.name, data);
-      } catch (err) {}
-    });
-    if (typeof fs.syncfs === 'function') fs.syncfs(false, function() {});
-    renderChrList();
-    input.value = '';
-  };
-  reader.readAsArrayBuffer(file);
-}
-</script>
-
-<!-- Exact original Ren'Py boot scripts -->
-<script>navigator.serviceWorker&&(navigator.serviceWorker.controller||navigator.serviceWorker.register("./service-worker.js",{updateViaCache:"all"}))</script>
-<script src="renpy-pre.js"></script>
-<script src="renpy.js" async></script>
-</body>
-</html>
