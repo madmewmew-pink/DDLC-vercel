@@ -143,7 +143,7 @@ function getChrDirs(fs) {
   return found.length ? found : ['/characters'];
 }
 
-// Re-apply saved deletions after Ren'Py unpacks game.zip on boot
+// Safely remove saved deletions from RAM without calling syncfs during boot
 function enforceDeletedChrs() {
   var fs = getActiveFS();
   if (!fs) return false;
@@ -161,19 +161,18 @@ function enforceDeletedChrs() {
       }
     } catch (e) {}
   });
-
-  if (foundDir && typeof fs.syncfs === 'function') {
-    fs.syncfs(false, function() {});
-  }
   return foundDir;
 }
 
-// Poll during boot so deleted .chr files are wiped before DDLC checks them
-var bootEnforceTimer = setInterval(function() {
-  if (enforceDeletedChrs()) {
-    clearInterval(bootEnforceTimer);
+// Wait until presplash hides (meaning Ren'Py finished booting) before cleaning up /characters
+var bootWatcher = setInterval(function() {
+  var splash = document.getElementById('presplash');
+  if (splash && splash.classList.contains('hidden')) {
+    if (enforceDeletedChrs()) {
+      clearInterval(bootWatcher);
+    }
   }
-}, 150);
+}, 500);
 
 function openChrModal() {
   var menu = document.getElementById('ContextMenu');
@@ -221,10 +220,10 @@ function renderChrList() {
           deleted.push(file);
           saveDeletedList(deleted);
         }
-        if (typeof fs.syncfs === 'function') fs.syncfs(false, function() {});
         renderChrList();
       };
 
       actions.appendChild(delBtn);
       li.appendChild(nameSpan);
       li.appendChild(actions);
+      list.appendChild(li);
